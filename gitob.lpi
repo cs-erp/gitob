@@ -14,7 +14,7 @@
       <AutoIncrementBuild Value="True"/>
       <MajorVersionNr Value="1"/>
       <RevisionNr Value="1"/>
-      <BuildNr Value="4"/>
+      <BuildNr Value="6"/>
       <StringTable CompanyName="Creative Solutions" ProductName="GIT Objserver"/>
     </VersionInfo>
     <BuildModes>

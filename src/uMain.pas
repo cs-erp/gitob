@@ -122,7 +122,8 @@ begin
 
   aIcon := TIcon.Create;
   try
-    TrayIcon.Icon.Assign(Icon);
+    GetIcon(ImageList, 0, aIcon, StateColor(rsClean));
+    TrayIcon.Icon.Assign(aIcon);
     GetIcon(ImageList, 0, aIcon, StateColor(rsDirty));
     ImageList.AddIcon(aIcon);
     GetIcon(ImageList, 0, aIcon, StateColor(rsUnpushed));
