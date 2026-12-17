@@ -5,12 +5,13 @@ unit uIcons;
 interface
 
 uses
-  Graphics, uGitStatus;
+  Graphics, ImgList, IntfGraphics, FPImage, LCLType,
+  uGitStatus;
 
 function StateColor(AState: TRepoState): TColor;
 function StateName(AState: TRepoState): string;
-function CreateAppIcon: TIcon;
-function CreateTrayIcon(AState: TRepoState; const AAppIcon: TIcon): TIcon;
+procedure TintWhitePixels(Bmp: TBitmap; AColor: TColor);
+procedure GetIcon(ImageList: TCustomImageList; Index: Integer; aIcon: TIcon; AColor: TColor);
 
 implementation
 
@@ -20,11 +21,11 @@ uses
 function StateColor(AState: TRepoState): TColor;
 begin
   case AState of
-    rsClean: Result := RGBToColor(46, 160, 67);
-    rsDirty: Result := RGBToColor(219, 154, 4);
-    rsUnpushed: Result := RGBToColor(218, 54, 51);
+    rsClean: Result := clWhite;
+    rsDirty: Result := RGBToColor(240, 159, 159);
+    rsUnpushed: Result := RGBToColor(175, 225, 171);
   else
-    Result := RGBToColor(110, 118, 129);
+    Result := RGBToColor(190, 138, 242);
   end;
 end;
 
@@ -39,118 +40,69 @@ begin
   end;
 end;
 
-procedure FillCircle(C: TCanvas; ACX, ACY, ARadius: Integer);
-begin
-  C.Pen.Style := psClear;
-  C.Brush.Style := bsSolid;
-  C.Brush.Color := clWhite;
-  C.Ellipse(ACX - ARadius, ACY - ARadius, ACX + ARadius + 1,
-    ACY + ARadius + 1);
-  C.Pen.Style := psSolid;
-end;
-
-function CreateAppIcon: TIcon;
+procedure TintWhitePixels(Bmp: TBitmap; AColor: TColor);
 var
-  Bmp: TBitmap;
-  C: TCanvas;
+  IntfImg: TLazIntfImage;
+  X, Y: Integer;
+  C: TFPColor;
+  TargetRGB: TColor;
+  TR, TG, TB: Cardinal;
 begin
-  Result := TIcon.Create;
-  Bmp := TBitmap.Create;
+  // Resolve system colors (like clWindowText) to raw RGB
+  TargetRGB := ColorToRGB(AColor);
+  TR := Red(TargetRGB);
+  TG := Green(TargetRGB);
+  TB := Blue(TargetRGB);
+
+  IntfImg := Bmp.CreateIntfImage;
   try
-    Bmp.SetSize(32, 32);
-    C := Bmp.Canvas;
+    for Y := 0 to IntfImg.Height - 1 do
+      for X := 0 to IntfImg.Width - 1 do
+      begin
+        C := IntfImg.Colors[X, Y];
 
-    { Neutral dark background so white accents can be tinted per state }
-    C.Brush.Style := bsSolid;
-    C.Brush.Color := RGBToColor(32, 36, 44);
-    C.Pen.Color := RGBToColor(32, 36, 44);
-    C.FillRect(0, 0, 32, 32);
+        // Skip fully transparent pixels
+        if C.alpha = 0 then
+          Continue;
 
-    { White Git branch glyph }
-    C.Pen.Color := clWhite;
-    C.Pen.Width := 3;
-    C.MoveTo(10, 10);
-    C.LineTo(10, 22);
-    C.MoveTo(10, 17);
-    C.LineTo(21, 13);
-    FillCircle(C, 10, 8, 3);
-    FillCircle(C, 10, 24, 3);
-    FillCircle(C, 21, 12, 3);
+        // TFPColor channels are 16-bit (0..65535), TR/TG/TB are 8-bit (0..255).
+        // Multiplying and dividing by 255 scales the pixel by AColor while
+        // keeping full 16-bit precision and leaving C.alpha untouched.
+        C.red   := (Cardinal(C.red)   * TR) div 255;
+        C.green := (Cardinal(C.green) * TG) div 255;
+        C.blue  := (Cardinal(C.blue)  * TB) div 255;
 
-    Result.Assign(Bmp);
+        IntfImg.Colors[X, Y] := C;
+      end;
+
+    Bmp.LoadFromIntfImage(IntfImg);
   finally
-    Bmp.Free;
+    IntfImg.Free;
   end;
 end;
 
-procedure TintWhitePixels(Bmp: TBitmap; AColor: TColor);
+procedure GetIcon(ImageList: TCustomImageList; Index: Integer; aIcon: TIcon; AColor: TColor);
 var
-  X, Y: Integer;
-  Pix: TColor;
-  R, G, B: Byte;
+  i: Integer;
+  aResolution: TCustomImageListResolution;
+  TmpBmp: TBitmap;
 begin
-  for Y := 0 to Bmp.Height - 1 do
-    for X := 0 to Bmp.Width - 1 do
-    begin
-      Pix := Bmp.Canvas.Pixels[X, Y];
-      R := Red(Pix);
-      G := Green(Pix);
-      B := Blue(Pix);
-      if (R > 200) and (G > 200) and (B > 200) then
-        Bmp.Canvas.Pixels[X, Y] := AColor;
-    end;
-end;
-
-procedure DrawStateBadge(C: TCanvas; AState: TRepoState);
-const
-  CX = 24;
-  CY = 24;
-  R = 7;
-var
-  Glyph: string;
-  Tw, Th: Integer;
-begin
-  C.Brush.Style := bsSolid;
-  C.Brush.Color := StateColor(AState);
-  C.Pen.Color := RGBToColor(32, 36, 44);
-  C.Pen.Width := 1;
-  C.Ellipse(CX - R, CY - R, CX + R + 1, CY + R + 1);
-
-  C.Brush.Style := bsClear;
-  C.Font.Name := 'Segoe UI';
-  C.Font.Style := [fsBold];
-  C.Font.Height := -13;
-  C.Font.Color := clWhite;
-  if AState = rsError then
-    Glyph := '?'
-  else
-    Glyph := '!';
-  Tw := C.TextWidth(Glyph);
-  Th := C.TextHeight(Glyph);
-  C.TextOut(CX - Tw div 2, CY - Th div 2, Glyph);
-end;
-
-function CreateTrayIcon(AState: TRepoState; const AAppIcon: TIcon): TIcon;
-var
-  Bmp: TBitmap;
-begin
-  Result := TIcon.Create;
-  Bmp := TBitmap.Create;
+  TmpBmp := TBitmap.Create;
   try
-    Bmp.SetSize(32, 32);
-    Bmp.Canvas.Draw(0, 0, AAppIcon);
-
-    if AState <> rsClean then
+    aIcon.Clear;
+    for i := 0 to ImageList.ResolutionCount - 1 do
     begin
-      { Recolor the icon's white accents with the state color }
-      TintWhitePixels(Bmp, StateColor(AState));
-      { Paint the alert badge on top of the application icon }
-      DrawStateBadge(Bmp.Canvas, AState);
-    end;
+      aResolution := ImageList.ResolutionByIndex[i];
+      aResolution.GetBitmap(Index, TmpBmp);
 
-    Result.Assign(Bmp);
+      TintWhitePixels(TmpBmp, AColor);
+
+      aIcon.Add(pf32bit, aResolution.Height, aResolution.Width);
+      aIcon.Current := i;
+      aIcon.Assign(TmpBmp);
+    end;
   finally
-    Bmp.Free;
+    TmpBmp.Free;
   end;
 end;
 

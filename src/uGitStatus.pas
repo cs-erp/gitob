@@ -35,14 +35,12 @@ type
 
 function InitRepoStatus(const APath: string): TRepoStatus;
 procedure ParsePorcelainV2(const AText: string; var AStatus: TRepoStatus);
-function EvaluateRepo(const AGitExe, ARepoPath: string;
-  AIgnoreUntracked: Boolean; ATimeoutMs: Cardinal = 4000): TRepoStatus;
+function EvaluateRepo(const AGitExe, ARepoPath: string; AIgnoreUntracked: Boolean; ATimeoutMs: Cardinal = 4000): TRepoStatus;
 function RepoStatusText(const AStatus: TRepoStatus): string;
 function RepoBranchText(const AStatus: TRepoStatus): string;
 function OverallState(const AStatuses: TRepoStatusArray): TRepoState;
 function OverallNeedsAttention(const AStatuses: TRepoStatusArray): Integer;
-function RunCapture(const AExe: string; const AParams: TStringArray;
-  ATimeoutMs: Cardinal; out AOutput: string; out AExitCode: Integer): Boolean;
+function RunCapture(const AExe: string; const AParams: TStringArray; ATimeoutMs: Cardinal; out AOutput: string; out AExitCode: Integer): Boolean;
 
 implementation
 
@@ -250,11 +248,10 @@ begin
   AStatus.NoUpstream := (not AStatus.Detached) and (not AStatus.Initial) and
     (not AStatus.HasUpstream);
 
-  if (AStatus.Ahead > 0) or AStatus.NoUpstream then
-    AStatus.State := rsUnpushed
-  else if (AStatus.Staged + AStatus.Unstaged + AStatus.Untracked +
-    AStatus.Conflicted) > 0 then
+  if (AStatus.Staged + AStatus.Unstaged + AStatus.Untracked + AStatus.Conflicted) > 0 then
     AStatus.State := rsDirty
+  else if (AStatus.Ahead > 0) or AStatus.NoUpstream then
+    AStatus.State := rsUnpushed
   else
     AStatus.State := rsClean;
 end;

@@ -14,11 +14,12 @@ type
   { TfrmMain }
 
   TfrmMain = class(TForm)
-    FTrayIcon: TTrayIcon;
-    FTrayMenu: TPopupMenu;
-    FRepoMenu: TPopupMenu;
-    FTimer: TTimer;
-    FPostActionTimer: TTimer;
+    FBtnExit: TButton;
+    TrayIcon: TTrayIcon;
+    TrayMenu: TPopupMenu;
+    RepoMenu: TPopupMenu;
+    Timer: TTimer;
+    PostActionTimer: TTimer;
     FStatusBar: TStatusBar;
     FTopPanel: TPanel;
     FBtnAdd: TButton;
@@ -29,7 +30,8 @@ type
     FBtnOpen: TButton;
     FBtnSettings: TButton;
     FListView: TListView;
-    FImageList: TImageList;
+    ImageList: TImageList;
+    procedure FBtnExitClick(Sender: TObject);
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure FormCloseQuery(Sender: TObject; var CanClose: Boolean);
@@ -40,8 +42,7 @@ type
     procedure PostActionTimerTick(Sender: TObject);
     procedure ListViewSelect(Sender: TObject; Item: TListItem; Selected: Boolean);
     procedure ListViewDblClick(Sender: TObject);
-    procedure ListViewMouseDown(Sender: TObject; Button: TMouseButton;
-      Shift: TShiftState; X, Y: Integer);
+    procedure ListViewMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure BtnAddClick(Sender: TObject);
     procedure BtnRemoveClick(Sender: TObject);
     procedure BtnRefreshClick(Sender: TObject);
@@ -66,8 +67,6 @@ type
     procedure MenuRepoRemoveClick(Sender: TObject);
   private
     FConfig: TAppConfig;
-    FAppIcon: TIcon;
-    FIcons: array[TRepoState] of TIcon;
     FStatuses: TRepoStatusArray;
     FPrevState: array of TRepoState;
     FPrevAttention: array of Boolean;
@@ -114,38 +113,38 @@ implementation
 
 procedure TfrmMain.FormCreate(Sender: TObject);
 var
-  State: TRepoState;
+  aIcon: TIcon;
 begin
   FConfig := TAppConfig.Create;
   FConfig.Load;
   FTortoiseProc := FindTortoiseGitProc;
   FGitExe := FindGitExe(FTortoiseProc);
-  //NO i have icons in image list , use it 0,1,2,3
-  FAppIcon := CreateAppIcon;
-  for State := Low(TRepoState) to High(TRepoState) do
-    FIcons[State] := CreateTrayIcon(State, FAppIcon);
 
-  FImageList.AddIcon(FIcons[rsClean]);
-  FImageList.AddIcon(FIcons[rsDirty]);
-  FImageList.AddIcon(FIcons[rsUnpushed]);
-  FImageList.AddIcon(FIcons[rsError]);
-
-  FTrayIcon.Icon.Assign(FIcons[rsClean]);
+  aIcon := TIcon.Create;
+  try
+    TrayIcon.Icon.Assign(Icon);
+    GetIcon(ImageList, 0, aIcon, StateColor(rsDirty));
+    ImageList.AddIcon(aIcon);
+    GetIcon(ImageList, 0, aIcon, StateColor(rsUnpushed));
+    ImageList.AddIcon(aIcon);
+    GetIcon(ImageList, 0, aIcon, StateColor(rsError));
+    ImageList.AddIcon(aIcon);
+  finally
+    aIcon.Free;
+  end;
   FCurrentTrayState := rsClean;
   FHasTrayState := True;
-  FTrayIcon.Visible := True;
+  TrayIcon.Visible := True;
 
-  Icon.Assign(FAppIcon);
-  if Application <> nil then
-    Application.Icon.Assign(FAppIcon);
+  Icon.Assign(Application.Icon);
 
   if FConfig.AutoStart then
     SetAutoStart(True, ParamStr(0));
 
   CheckRepos(False);
 
-  FTimer.Interval := FConfig.PollInterval * 1000;
-  FTimer.Enabled := True;
+  Timer.Interval := FConfig.PollInterval * 1000;
+  Timer.Enabled := True;
 
   if FTortoiseProc = '' then
     Application.MessageBox(
@@ -156,17 +155,18 @@ begin
       'gitob', MB_ICONWARNING or MB_OK);
 end;
 
-procedure TfrmMain.FormDestroy(Sender: TObject);
-var
-  State: TRepoState;
+procedure TfrmMain.FBtnExitClick(Sender: TObject);
 begin
-  FTimer.Enabled := False;
-  FPostActionTimer.Enabled := False;
-  FTrayIcon.Visible := False;
+  FFullyQuit := True;
+  Close;
+end;
+
+procedure TfrmMain.FormDestroy(Sender: TObject);
+begin
+  Timer.Enabled := False;
+  PostActionTimer.Enabled := False;
+  TrayIcon.Visible := False;
   FConfig.Free;
-  for State := Low(TRepoState) to High(TRepoState) do
-    FIcons[State].Free;
-  FAppIcon.Free;
 end;
 
 function TfrmMain.CreateMenuItem(AParent: TMenuItem; ARootMenu: TMenu;
@@ -187,7 +187,7 @@ end;
 function TfrmMain.NewMenuItem(AParent: TMenuItem; const ACaption: string;
   AOnClick: TNotifyEvent; ATag: PtrInt; AEnabled: Boolean): TMenuItem;
 begin
-  Result := CreateMenuItem(AParent, FTrayMenu, ACaption, AOnClick, ATag,
+  Result := CreateMenuItem(AParent, TrayMenu, ACaption, AOnClick, ATag,
     AEnabled);
 end;
 
@@ -252,7 +252,7 @@ var
   Header, RepoItem, SubItem: TMenuItem;
   HasTortoise: Boolean;
 begin
-  FTrayMenu.Items.Clear;
+  TrayMenu.Items.Clear;
   HasTortoise := FTortoiseProc <> '';
 
   Header := NewMenuItem(nil, 'gitob - ' + SummaryText, nil, 0, False);
@@ -275,7 +275,7 @@ begin
         Format('%s  -  %s', [FConfig.Repos[I],
           RepoStatusText(FStatuses[I])]));
       RepoItem.Tag := I;
-      FillRepoMenu(RepoItem, FTrayMenu, I);
+      FillRepoMenu(RepoItem, TrayMenu, I);
     end;
   end;
 
@@ -327,11 +327,11 @@ procedure TfrmMain.BuildRepoContextMenu(Sender: TObject);
 var
   Idx: Integer;
 begin
-  FRepoMenu.Items.Clear;
+  RepoMenu.Items.Clear;
   Idx := SelectedRepoIndex;
   if Idx < 0 then
     Exit;
-  FillRepoMenu(nil, FRepoMenu, Idx);
+  FillRepoMenu(nil, RepoMenu, Idx);
 end;
 
 procedure TfrmMain.TimerTick(Sender: TObject);
@@ -343,7 +343,7 @@ end;
 
 procedure TfrmMain.PostActionTimerTick(Sender: TObject);
 begin
-  FPostActionTimer.Enabled := False;
+  PostActionTimer.Enabled := False;
   if not FPaused then
     CheckRepos(False);
 end;
@@ -366,10 +366,10 @@ var
   WasChecked: Boolean;
 begin
   Count := FConfig.Repos.Count;
+  NewStatuses := nil;
   SetLength(NewStatuses, Count);
   for I := 0 to Count - 1 do
-    NewStatuses[I] := EvaluateRepo(FGitExe, FConfig.Repos[I],
-      FConfig.IgnoreUntracked);
+    NewStatuses[I] := EvaluateRepo(FGitExe, FConfig.Repos[I], FConfig.IgnoreUntracked);
 
   WasChecked := FHasChecked;
   Msg := '';
@@ -423,6 +423,7 @@ procedure TfrmMain.UpdateListView;
 var
   I, Sel: Integer;
   Item: TListItem;
+  ImgIndex: Integer;
 begin
   Sel := FListView.ItemIndex;
   FListView.Items.BeginUpdate;
@@ -435,7 +436,8 @@ begin
       Item.SubItems.Add(RepoBranchText(FStatuses[I]));
       Item.SubItems.Add(RepoStatusText(FStatuses[I]));
       Item.SubItems.Add(FStatuses[I].Path);
-      Item.ImageIndex := Ord(FStatuses[I].State);
+      ImgIndex := Ord(FStatuses[I].State);
+      Item.ImageIndex := ImgIndex;
     end;
   finally
     FListView.Items.EndUpdate;
@@ -447,15 +449,22 @@ end;
 procedure TfrmMain.UpdateTray;
 var
   State: TRepoState;
+  aIcon: TIcon;
 begin
   State := OverallState(FStatuses);
   if (not FHasTrayState) or (State <> FCurrentTrayState) then
   begin
-    FTrayIcon.Icon.Assign(FIcons[State]);
+    aIcon := TIcon.Create;
+    try
+      GetIcon(ImageList, 0, aIcon, StateColor(State));
+      TrayIcon.Icon.Assign(aIcon);
+    finally
+      aIcon.Free;
+    end;
     FCurrentTrayState := State;
     FHasTrayState := True;
   end;
-  FTrayIcon.Hint := BuildTrayHint;
+  TrayIcon.Hint := BuildTrayHint;
 end;
 
 procedure TfrmMain.UpdateButtons;
@@ -488,16 +497,16 @@ end;
 procedure TfrmMain.ShowBalloon(const ATitle, AHint: string;
   AFlag: TBalloonFlags);
 begin
-  FTrayIcon.BalloonTitle := ATitle;
-  FTrayIcon.BalloonHint := AHint;
-  FTrayIcon.BalloonFlags := AFlag;
-  FTrayIcon.BalloonTimeout := 6000;
-  FTrayIcon.ShowBalloonHint;
+  TrayIcon.BalloonTitle := ATitle;
+  TrayIcon.BalloonHint := AHint;
+  TrayIcon.BalloonFlags := AFlag;
+  TrayIcon.BalloonTimeout := 6000;
+  TrayIcon.ShowBalloonHint;
 end;
 
 procedure TfrmMain.ApplyConfigChanges;
 begin
-  FTimer.Interval := FConfig.PollInterval * 1000;
+  Timer.Interval := FConfig.PollInterval * 1000;
   SetAutoStart(FConfig.AutoStart, ParamStr(0));
   CheckRepos(False);
 end;
@@ -576,8 +585,8 @@ begin
     Exit;
   end;
   { TortoiseGit runs asynchronously; re-check soon after it launches }
-  FPostActionTimer.Enabled := False;
-  FPostActionTimer.Enabled := True;
+  PostActionTimer.Enabled := False;
+  PostActionTimer.Enabled := True;
 end;
 
 { UI event handlers }
