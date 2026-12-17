@@ -77,3 +77,13 @@ __recovery/
 
 # Castalia statistics file (since XE7 Castalia is distributed with Delphi)
 *.stat
+
+# Lazarus / Free Pascal compiler artifacts
+units/
+lib/
+*.ppu
+*.o
+*.or
+*.compiled
+*.lps
+backup/
