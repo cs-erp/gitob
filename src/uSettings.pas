@@ -88,7 +88,7 @@ begin
   FChkIgnoreUntracked.Left := 16;
   FChkIgnoreUntracked.Top := 122;
   FChkIgnoreUntracked.Width := 330;
-  FChkIgnoreUntracked.Checked := False;
+  FChkIgnoreUntracked.Checked := True;
 
   FBtnOK := TButton.Create(Self);
   FBtnOK.Parent := Self;

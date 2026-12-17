@@ -30,9 +30,12 @@ Commit, push, pull, log, revert and status dialogs are opened in **TortoiseGit**
   - repo list with state icon, branch, status text and path
   - **Add repository…**, **Remove**, **Refresh now**, **Commit…**, **Push…**,
     **Open folder**, **Settings…**
+  - right-click a row for the same repo actions as the tray submenu (Commit, Push,
+    Pull, Sync, Log, Revert, Repo status, Open folder, Remove)
   - closing the window hides it to the tray
 - Settings: poll interval (5–300 s, default 15 s), balloon notifications, start with
-  Windows (HKCU `Run`), ignore untracked files.
+  Windows (HKCU `Run`), ignore untracked files (on by default, so untracked build
+  artifacts do not turn the tray icon amber).
 - Pause watching from the tray menu; single-instance guard.
 
 ## Requirements
@@ -64,7 +67,8 @@ The executable is produced as `gitob.exe` in the project root. Build artifacts
 5. Right-click the tray icon and open a repo's submenu, or select a row in the manager
    and click **Commit…** / **Push…** to launch TortoiseGit for that repository.
 6. Use **Settings…** to change polling interval, notifications, autostart or untracked
-   file handling.
+   file handling. **Ignore untracked files** is enabled by default; turn it off if you
+   also want untracked files to trigger the amber warning.
 
 ## Status Legend
 
@@ -92,7 +96,7 @@ Stored in `%APPDATA%\gitob\gitob.ini`:
 PollInterval=15
 Notifications=1
 AutoStart=0
-IgnoreUntracked=0
+IgnoreUntracked=1
 RepoCount=2
 [Repo0]
 Path=D:\projects\my-repo

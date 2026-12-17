@@ -15,6 +15,7 @@ type
     FConfig: TAppConfig;
     FTrayIcon: TTrayIcon;
     FTrayMenu: TPopupMenu;
+    FRepoMenu: TPopupMenu;
     FPostActionTimer: TTimer;
     FTimer: TTimer;
     FListView: TListView;
@@ -42,10 +43,15 @@ type
     procedure BuildManagerUI;
     procedure BuildTray;
     procedure BuildTrayMenu(Sender: TObject);
+    procedure BuildRepoContextMenu(Sender: TObject);
+    procedure FillRepoMenu(AParent: TMenuItem; ARootMenu: TMenu;
+      AIndex: Integer);
     procedure TimerTick(Sender: TObject);
     procedure PostActionTimerTick(Sender: TObject);
     procedure ListViewSelect(Sender: TObject; Item: TListItem; Selected: Boolean);
     procedure ListViewDblClick(Sender: TObject);
+    procedure ListViewMouseDown(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
     procedure BtnAddClick(Sender: TObject);
     procedure BtnRemoveClick(Sender: TObject);
     procedure BtnRefreshClick(Sender: TObject);
@@ -72,6 +78,9 @@ type
     procedure FormCloseQuery(Sender: TObject; var CanClose: Boolean);
     function CreateButton(const ACaption: string; ALeft, AWidth: Integer;
       AOnClick: TNotifyEvent): TButton;
+    function CreateMenuItem(AParent: TMenuItem; ARootMenu: TMenu;
+      const ACaption: string; AOnClick: TNotifyEvent = nil; ATag: PtrInt = 0;
+      AEnabled: Boolean = True): TMenuItem;
     function NewMenuItem(AParent: TMenuItem; const ACaption: string;
       AOnClick: TNotifyEvent = nil; ATag: PtrInt = 0;
       AEnabled: Boolean = True): TMenuItem;
@@ -199,6 +208,9 @@ begin
   FBtnOpen := CreateButton('Open folder', 486, 92, @BtnOpenClick);
   FBtnSettings := CreateButton('Settings...', 584, 82, @BtnSettingsClick);
 
+  FRepoMenu := TPopupMenu.Create(Self);
+  FRepoMenu.OnPopup := @BuildRepoContextMenu;
+
   FListView := TListView.Create(Self);
   FListView.Parent := Self;
   FListView.Align := alClient;
@@ -208,8 +220,10 @@ begin
   FListView.HideSelection := False;
   FListView.MultiSelect := False;
   FListView.SmallImages := FImageList;
+  FListView.PopupMenu := FRepoMenu;
   FListView.OnSelectItem := @ListViewSelect;
   FListView.OnDblClick := @ListViewDblClick;
+  FListView.OnMouseDown := @ListViewMouseDown;
   with FListView.Columns.Add do
   begin
     Caption := 'Repository';
@@ -260,8 +274,9 @@ begin
   Result.OnClick := AOnClick;
 end;
 
-function TfrmMain.NewMenuItem(AParent: TMenuItem; const ACaption: string;
-  AOnClick: TNotifyEvent; ATag: PtrInt; AEnabled: Boolean): TMenuItem;
+function TfrmMain.CreateMenuItem(AParent: TMenuItem; ARootMenu: TMenu;
+  const ACaption: string; AOnClick: TNotifyEvent; ATag: PtrInt;
+  AEnabled: Boolean): TMenuItem;
 begin
   Result := TMenuItem.Create(Self);
   Result.Caption := ACaption;
@@ -269,9 +284,16 @@ begin
   Result.Tag := ATag;
   Result.Enabled := AEnabled;
   if AParent = nil then
-    FTrayMenu.Items.Add(Result)
+    ARootMenu.Items.Add(Result)
   else
     AParent.Add(Result);
+end;
+
+function TfrmMain.NewMenuItem(AParent: TMenuItem; const ACaption: string;
+  AOnClick: TNotifyEvent; ATag: PtrInt; AEnabled: Boolean): TMenuItem;
+begin
+  Result := CreateMenuItem(AParent, FTrayMenu, ACaption, AOnClick, ATag,
+    AEnabled);
 end;
 
 function TfrmMain.SummaryText: string;
@@ -358,23 +380,7 @@ begin
         Format('%s  -  %s', [FConfig.Repos[I],
           RepoStatusText(FStatuses[I])]));
       RepoItem.Tag := I;
-
-      SubItem := NewMenuItem(RepoItem,
-        Format('Branch: %s  |  %s', [RepoBranchText(FStatuses[I]),
-          RepoStatusText(FStatuses[I])]), nil, 0, False);
-      SubItem := NewMenuItem(RepoItem, 'Path: ' + FStatuses[I].Path, nil, 0, False);
-
-      NewMenuItem(RepoItem, '-');
-      NewMenuItem(RepoItem, 'Commit...', @MenuRepoCommitClick, I, HasTortoise);
-      NewMenuItem(RepoItem, 'Push...', @MenuRepoPushClick, I, HasTortoise);
-      NewMenuItem(RepoItem, 'Pull...', @MenuRepoPullClick, I, HasTortoise);
-      NewMenuItem(RepoItem, 'Sync...', @MenuRepoSyncClick, I, HasTortoise);
-      NewMenuItem(RepoItem, 'Log...', @MenuRepoLogClick, I, HasTortoise);
-      NewMenuItem(RepoItem, 'Revert...', @MenuRepoRevertClick, I, HasTortoise);
-      NewMenuItem(RepoItem, 'Repo status...', @MenuRepoStatusClick, I, HasTortoise);
-      NewMenuItem(RepoItem, '-');
-      NewMenuItem(RepoItem, 'Open folder', @MenuRepoOpenClick, I, True);
-      NewMenuItem(RepoItem, 'Remove from watch', @MenuRepoRemoveClick, I, True);
+      FillRepoMenu(RepoItem, FTrayMenu, I);
     end;
   end;
 
@@ -387,6 +393,50 @@ begin
   NewMenuItem(nil, 'Open manager', @MenuManagerClick);
   NewMenuItem(nil, '-');
   NewMenuItem(nil, 'Exit', @MenuExitClick);
+end;
+
+procedure TfrmMain.FillRepoMenu(AParent: TMenuItem; ARootMenu: TMenu;
+  AIndex: Integer);
+var
+  HasTortoise: Boolean;
+begin
+  HasTortoise := FTortoiseProc <> '';
+  CreateMenuItem(AParent, ARootMenu,
+    Format('Branch: %s  |  %s', [RepoBranchText(FStatuses[AIndex]),
+      RepoStatusText(FStatuses[AIndex])]), nil, 0, False);
+  CreateMenuItem(AParent, ARootMenu, 'Path: ' + FStatuses[AIndex].Path,
+    nil, 0, False);
+  CreateMenuItem(AParent, ARootMenu, '-');
+  CreateMenuItem(AParent, ARootMenu, 'Commit...', @MenuRepoCommitClick,
+    AIndex, HasTortoise);
+  CreateMenuItem(AParent, ARootMenu, 'Push...', @MenuRepoPushClick,
+    AIndex, HasTortoise);
+  CreateMenuItem(AParent, ARootMenu, 'Pull...', @MenuRepoPullClick,
+    AIndex, HasTortoise);
+  CreateMenuItem(AParent, ARootMenu, 'Sync...', @MenuRepoSyncClick,
+    AIndex, HasTortoise);
+  CreateMenuItem(AParent, ARootMenu, 'Log...', @MenuRepoLogClick,
+    AIndex, HasTortoise);
+  CreateMenuItem(AParent, ARootMenu, 'Revert...', @MenuRepoRevertClick,
+    AIndex, HasTortoise);
+  CreateMenuItem(AParent, ARootMenu, 'Repo status...', @MenuRepoStatusClick,
+    AIndex, HasTortoise);
+  CreateMenuItem(AParent, ARootMenu, '-');
+  CreateMenuItem(AParent, ARootMenu, 'Open folder', @MenuRepoOpenClick,
+    AIndex, True);
+  CreateMenuItem(AParent, ARootMenu, 'Remove from watch',
+    @MenuRepoRemoveClick, AIndex, True);
+end;
+
+procedure TfrmMain.BuildRepoContextMenu(Sender: TObject);
+var
+  Idx: Integer;
+begin
+  FRepoMenu.Items.Clear;
+  Idx := SelectedRepoIndex;
+  if Idx < 0 then
+    Exit;
+  FillRepoMenu(nil, FRepoMenu, Idx);
 end;
 
 procedure TfrmMain.TimerTick(Sender: TObject);
@@ -640,6 +690,23 @@ end;
 procedure TfrmMain.ListViewSelect(Sender: TObject; Item: TListItem; Selected: Boolean);
 begin
   UpdateButtons;
+end;
+
+procedure TfrmMain.ListViewMouseDown(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+var
+  Item: TListItem;
+begin
+  if Button = mbRight then
+  begin
+    Item := FListView.GetItemAt(X, Y);
+    if Item <> nil then
+    begin
+      FListView.ItemIndex := Item.Index;
+      Item.Selected := True;
+      Item.Focused := True;
+    end;
+  end;
 end;
 
 procedure TfrmMain.ListViewDblClick(Sender: TObject);

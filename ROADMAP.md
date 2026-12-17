@@ -88,10 +88,11 @@ launching a command and on the next poll.
 
 ### Phase 5 — Repo Management & Settings UI
 - [x] Manager window: list of repos with icon, branch, status, path and last checked
+- [x] Right-click context menu on a repo row with the same actions as the tray submenu
 - [x] Add repository via folder picker; validate it is a Git work tree (`.git` present)
 - [x] Remove repository (with confirmation), open in Explorer, double-click row
 - [x] Settings dialog: poll interval, balloon notifications, start with Windows
-      (HKCU `Run`), ignore untracked files option
+      (HKCU `Run`), ignore untracked files option (on by default)
 - [x] `--show` command-line flag to open manager window at startup (useful for testing
       and shortcuts)
 
@@ -135,4 +136,5 @@ launching a command and on the next poll.
 3. **Missing TortoiseGit**: warn and keep watching with commit/push disabled.
 4. **Git binary**: TortoiseGit's bundled git first (if present), then `PATH`.
 5. **Defaults**: poll every 15 s, balloon notifications on, start with Windows off by
-   default, ignore untracked off.
+   default, ignore untracked on by default (untracked build artifacts such as in
+   `minilib` should not turn the icon amber).

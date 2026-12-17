@@ -78,7 +78,7 @@ begin
   PollInterval := DEF_POLL_INTERVAL;
   Notifications := True;
   AutoStart := False;
-  IgnoreUntracked := False;
+  IgnoreUntracked := True;
   Repos := TStringList.Create;
   Repos.CaseSensitive := False;
   Repos.Duplicates := dupIgnore;
@@ -99,7 +99,7 @@ begin
   PollInterval := DEF_POLL_INTERVAL;
   Notifications := True;
   AutoStart := False;
-  IgnoreUntracked := False;
+  IgnoreUntracked := True;
   Repos.Clear;
 
   if not FileExists(FFileName) then
@@ -115,7 +115,7 @@ begin
     PollInterval := Interval;
     Notifications := Ini.ReadBool('General', 'Notifications', True);
     AutoStart := Ini.ReadBool('General', 'AutoStart', False);
-    IgnoreUntracked := Ini.ReadBool('General', 'IgnoreUntracked', False);
+    IgnoreUntracked := Ini.ReadBool('General', 'IgnoreUntracked', True);
     Count := Ini.ReadInteger('General', 'RepoCount', 0);
     if Count < 0 then
       Count := 0;

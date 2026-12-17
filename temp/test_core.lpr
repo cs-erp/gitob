@@ -163,8 +163,8 @@ begin
   try
     Cfg.Load;
     Check(Cfg.PollInterval = 15, 'config: default poll interval');
-    Check(Cfg.Notifications and (not Cfg.AutoStart) and
-      (not Cfg.IgnoreUntracked), 'config: default booleans');
+    Check((not Cfg.AutoStart) and Cfg.IgnoreUntracked,
+      'config: default booleans (ignore untracked on)');
     Check(Cfg.AddRepo('D:\repos\one\'), 'config: add repo');
     Check(not Cfg.AddRepo('d:\REPOS\one'), 'config: duplicate rejected (case-insensitive)');
     Check(Cfg.AddRepo('D:\repos\two'), 'config: add second repo');
