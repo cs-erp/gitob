@@ -410,25 +410,25 @@ end;
 function OverallState(const AStatuses: TRepoStatusArray): TRepoState;
 var
   I: Integer;
-  HasDirty, HasError: Boolean;
+  HasUnpushed, HasError: Boolean;
 begin
-  HasDirty := False;
+  HasUnpushed := False;
   HasError := False;
   for I := 0 to High(AStatuses) do
   begin
     case AStatuses[I].State of
-      rsUnpushed:
-        Exit(rsUnpushed);
       rsDirty:
-        HasDirty := True;
+        Exit(rsDirty);
+      rsUnpushed:
+        HasUnpushed:= True;
       rsError:
         HasError := True;
       rsClean:
         ;
     end;
   end;
-  if HasDirty then
-    Result := rsDirty
+  if HasUnpushed then
+    Result := rsUnpushed
   else if HasError then
     Result := rsError
   else

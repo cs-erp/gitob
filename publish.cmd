@@ -1,7 +1,7 @@
 @echo off
 
 cd ./bin
-7z a -tzip -r "../release/gitob-%DATE:~-4%-%DATE:~4,2%-%DATE:~7,2%.zip" gitob.exe
+7z a -tzip -r "./release/gitob-%DATE:~-4%-%DATE:~4,2%-%DATE:~7,2%.zip" gitob.exe
 if errorlevel 1 goto erroroccurred
 
 goto noerrors
