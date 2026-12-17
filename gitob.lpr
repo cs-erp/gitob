@@ -10,6 +10,9 @@ uses
 
 var
   Mutex: THandle;
+
+{$R *.res}
+
 begin
   Mutex := CreateMutexW(nil, True, 'Local\gitob-single-instance');
   if (Mutex <> 0) and (GetLastError = ERROR_ALREADY_EXISTS) then
