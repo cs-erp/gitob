@@ -87,3 +87,4 @@ lib/
 *.compiled
 *.lps
 backup/
+/release

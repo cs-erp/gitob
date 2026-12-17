@@ -18,6 +18,7 @@ begin
   if (Mutex <> 0) and (GetLastError = ERROR_ALREADY_EXISTS) then
     Exit;
 
+  Application.Title:='Git Observer';
   Application.Initialize;
   Application.ShowMainForm := False;
   Application.CreateForm(TfrmMain, frmMain);
