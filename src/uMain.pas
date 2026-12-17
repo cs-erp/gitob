@@ -10,13 +10,15 @@ uses
   uGitStatus, uConfig, uSystem, uIcons, uSettings;
 
 type
+
+  { TfrmMain }
+
   TfrmMain = class(TForm)
     FTrayIcon: TTrayIcon;
     FTrayMenu: TPopupMenu;
     FRepoMenu: TPopupMenu;
     FTimer: TTimer;
     FPostActionTimer: TTimer;
-    FImageList: TImageList;
     FStatusBar: TStatusBar;
     FTopPanel: TPanel;
     FBtnAdd: TButton;
@@ -27,6 +29,7 @@ type
     FBtnOpen: TButton;
     FBtnSettings: TButton;
     FListView: TListView;
+    FImageList: TImageList;
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure FormCloseQuery(Sender: TObject; var CanClose: Boolean);
@@ -63,6 +66,7 @@ type
     procedure MenuRepoRemoveClick(Sender: TObject);
   private
     FConfig: TAppConfig;
+    FAppIcon: TIcon;
     FIcons: array[TRepoState] of TIcon;
     FStatuses: TRepoStatusArray;
     FPrevState: array of TRepoState;
@@ -116,9 +120,10 @@ begin
   FConfig.Load;
   FTortoiseProc := FindTortoiseGitProc;
   FGitExe := FindGitExe(FTortoiseProc);
-
+  //NO i have icons in image list , use it 0,1,2,3
+  FAppIcon := CreateAppIcon;
   for State := Low(TRepoState) to High(TRepoState) do
-    FIcons[State] := CreateStateIcon(State);
+    FIcons[State] := CreateTrayIcon(State, FAppIcon);
 
   FImageList.AddIcon(FIcons[rsClean]);
   FImageList.AddIcon(FIcons[rsDirty]);
@@ -130,9 +135,9 @@ begin
   FHasTrayState := True;
   FTrayIcon.Visible := True;
 
-  Icon.Assign(FIcons[rsClean]);
+  Icon.Assign(FAppIcon);
   if Application <> nil then
-    Application.Icon.Assign(FIcons[rsClean]);
+    Application.Icon.Assign(FAppIcon);
 
   if FConfig.AutoStart then
     SetAutoStart(True, ParamStr(0));
@@ -161,6 +166,7 @@ begin
   FConfig.Free;
   for State := Low(TRepoState) to High(TRepoState) do
     FIcons[State].Free;
+  FAppIcon.Free;
 end;
 
 function TfrmMain.CreateMenuItem(AParent: TMenuItem; ARootMenu: TMenu;
