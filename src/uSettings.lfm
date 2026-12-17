@@ -1,0 +1,77 @@
+object frmSettings: TfrmSettings
+  Left = 0
+  Height = 268
+  Top = 0
+  Width = 380
+  BorderStyle = bsDialog
+  Caption = 'gitob Settings'
+  ClientHeight = 228
+  ClientWidth = 360
+  Constraints.MinHeight = 228
+  Constraints.MinWidth = 360
+  Position = poScreenCenter
+  Visible = False
+  object LblInterval: TLabel
+    Left = 16
+    Height = 13
+    Top = 22
+    Width = 139
+    Caption = 'Poll interval (seconds):'
+  end
+  object FSpinInterval: TSpinEdit
+    Left = 210
+    Height = 21
+    Top = 18
+    Width = 90
+    MaxValue = 300
+    MinValue = 5
+    TabOrder = 0
+    Value = 15
+  end
+  object FChkNotifications: TCheckBox
+    Left = 16
+    Height = 17
+    Top = 62
+    Width = 330
+    Caption = 'Show balloon notifications when a repo needs attention'
+    Checked = True
+    TabOrder = 1
+  end
+  object FChkAutoStart: TCheckBox
+    Left = 16
+    Height = 17
+    Top = 92
+    Width = 330
+    Caption = 'Start gitob with Windows'
+    TabOrder = 2
+  end
+  object FChkIgnoreUntracked: TCheckBox
+    Left = 16
+    Height = 17
+    Top = 122
+    Width = 330
+    Caption = 'Ignore untracked files (only staged/unstaged/conflicts)'
+    Checked = True
+    TabOrder = 3
+  end
+  object FBtnOK: TButton
+    Left = 166
+    Height = 25
+    Top = 180
+    Width = 80
+    Caption = 'OK'
+    Default = True
+    ModalResult = 1
+    TabOrder = 4
+  end
+  object FBtnCancel: TButton
+    Left = 258
+    Height = 25
+    Top = 180
+    Width = 80
+    Cancel = True
+    Caption = 'Cancel'
+    ModalResult = 2
+    TabOrder = 5
+  end
+end

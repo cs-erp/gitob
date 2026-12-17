@@ -34,6 +34,9 @@
       <Unit1>
         <Filename Value="src\uMain.pas"/>
         <IsPartOfProject Value="True"/>
+        <ComponentName Value="frmMain"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Form"/>
         <UnitName Value="uMain"/>
       </Unit1>
       <Unit2>
@@ -59,6 +62,9 @@
       <Unit6>
         <Filename Value="src\uSettings.pas"/>
         <IsPartOfProject Value="True"/>
+        <ComponentName Value="frmSettings"/>
+        <HasResources Value="True"/>
+        <ResourceBaseClass Value="Form"/>
         <UnitName Value="uSettings"/>
       </Unit6>
     </Units>

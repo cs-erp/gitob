@@ -125,12 +125,12 @@ autostart registry query.
 
 ```
 gitob.lpi / gitob.lpr   Lazarus project files
+src/uMain.pas / .lfm    manager/tray form (editable in Lazarus designer)
+src/uSettings.pas / .lfm settings dialog (editable in Lazarus designer)
 src/uGitStatus.pas      git runner, porcelain v2 parser, status helpers
 src/uConfig.pas         INI config and repo list persistence
 src/uSystem.pas         TortoiseGit/git discovery, ShellExecute launch, autostart
 src/uIcons.pas          runtime-drawn tray/state icons
-src/uMain.pas           tray icon, menu, manager window, polling
-src/uSettings.pas       settings dialog
 temp/                   Test programs, fixtures and screenshots
 ROADMAP.md              Phased implementation plan, decisions and ideas
 ```

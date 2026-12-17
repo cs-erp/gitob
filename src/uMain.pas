@@ -11,14 +11,11 @@ uses
 
 type
   TfrmMain = class(TForm)
-  private
-    FConfig: TAppConfig;
     FTrayIcon: TTrayIcon;
     FTrayMenu: TPopupMenu;
     FRepoMenu: TPopupMenu;
-    FPostActionTimer: TTimer;
     FTimer: TTimer;
-    FListView: TListView;
+    FPostActionTimer: TTimer;
     FImageList: TImageList;
     FStatusBar: TStatusBar;
     FTopPanel: TPanel;
@@ -29,23 +26,13 @@ type
     FBtnPush: TButton;
     FBtnOpen: TButton;
     FBtnSettings: TButton;
-    FIcons: array[TRepoState] of TIcon;
-    FStatuses: TRepoStatusArray;
-    FPrevState: array of TRepoState;
-    FPrevAttention: array of Boolean;
-    FHasChecked: Boolean;
-    FTortoiseProc: string;
-    FGitExe: string;
-    FFullyQuit: Boolean;
-    FPaused: Boolean;
-    FCurrentTrayState: TRepoState;
-    FHasTrayState: Boolean;
-    procedure BuildManagerUI;
-    procedure BuildTray;
+    FListView: TListView;
+    procedure FormCreate(Sender: TObject);
+    procedure FormDestroy(Sender: TObject);
+    procedure FormCloseQuery(Sender: TObject; var CanClose: Boolean);
+    procedure TrayDblClick(Sender: TObject);
     procedure BuildTrayMenu(Sender: TObject);
     procedure BuildRepoContextMenu(Sender: TObject);
-    procedure FillRepoMenu(AParent: TMenuItem; ARootMenu: TMenu;
-      AIndex: Integer);
     procedure TimerTick(Sender: TObject);
     procedure PostActionTimerTick(Sender: TObject);
     procedure ListViewSelect(Sender: TObject; Item: TListItem; Selected: Boolean);
@@ -59,7 +46,6 @@ type
     procedure BtnPushClick(Sender: TObject);
     procedure BtnOpenClick(Sender: TObject);
     procedure BtnSettingsClick(Sender: TObject);
-    procedure TrayDblClick(Sender: TObject);
     procedure MenuAddClick(Sender: TObject);
     procedure MenuRefreshClick(Sender: TObject);
     procedure MenuPauseClick(Sender: TObject);
@@ -75,9 +61,21 @@ type
     procedure MenuRepoStatusClick(Sender: TObject);
     procedure MenuRepoOpenClick(Sender: TObject);
     procedure MenuRepoRemoveClick(Sender: TObject);
-    procedure FormCloseQuery(Sender: TObject; var CanClose: Boolean);
-    function CreateButton(const ACaption: string; ALeft, AWidth: Integer;
-      AOnClick: TNotifyEvent): TButton;
+  private
+    FConfig: TAppConfig;
+    FIcons: array[TRepoState] of TIcon;
+    FStatuses: TRepoStatusArray;
+    FPrevState: array of TRepoState;
+    FPrevAttention: array of Boolean;
+    FHasChecked: Boolean;
+    FTortoiseProc: string;
+    FGitExe: string;
+    FFullyQuit: Boolean;
+    FPaused: Boolean;
+    FCurrentTrayState: TRepoState;
+    FHasTrayState: Boolean;
+    procedure FillRepoMenu(AParent: TMenuItem; ARootMenu: TMenu;
+      AIndex: Integer);
     function CreateMenuItem(AParent: TMenuItem; ARootMenu: TMenu;
       const ACaption: string; AOnClick: TNotifyEvent = nil; ATag: PtrInt = 0;
       AEnabled: Boolean = True): TMenuItem;
@@ -99,8 +97,6 @@ type
     procedure ApplyConfigChanges;
     procedure ShowManager;
   public
-    constructor Create(AOwner: TComponent); override;
-    destructor Destroy; override;
   end;
 
 var
@@ -108,21 +104,14 @@ var
 
 implementation
 
+{$R *.lfm}
+
 { TfrmMain }
 
-constructor TfrmMain.Create(AOwner: TComponent);
+procedure TfrmMain.FormCreate(Sender: TObject);
 var
   State: TRepoState;
 begin
-  inherited CreateNew(AOwner);
-  Caption := 'gitob - Git Repository Watcher';
-  Position := poScreenCenter;
-  Width := 900;
-  Height := 540;
-  Constraints.MinWidth := 700;
-  Constraints.MinHeight := 380;
-  OnCloseQuery := @FormCloseQuery;
-
   FConfig := TAppConfig.Create;
   FConfig.Load;
   FTortoiseProc := FindTortoiseGitProc;
@@ -131,6 +120,16 @@ begin
   for State := Low(TRepoState) to High(TRepoState) do
     FIcons[State] := CreateStateIcon(State);
 
+  FImageList.AddIcon(FIcons[rsClean]);
+  FImageList.AddIcon(FIcons[rsDirty]);
+  FImageList.AddIcon(FIcons[rsUnpushed]);
+  FImageList.AddIcon(FIcons[rsError]);
+
+  FTrayIcon.Icon.Assign(FIcons[rsClean]);
+  FCurrentTrayState := rsClean;
+  FHasTrayState := True;
+  FTrayIcon.Visible := True;
+
   Icon.Assign(FIcons[rsClean]);
   if Application <> nil then
     Application.Icon.Assign(FIcons[rsClean]);
@@ -138,20 +137,10 @@ begin
   if FConfig.AutoStart then
     SetAutoStart(True, ParamStr(0));
 
-  BuildManagerUI;
-  BuildTray;
-
   CheckRepos(False);
 
-  FTimer := TTimer.Create(Self);
   FTimer.Interval := FConfig.PollInterval * 1000;
-  FTimer.OnTimer := @TimerTick;
   FTimer.Enabled := True;
-
-  FPostActionTimer := TTimer.Create(Self);
-  FPostActionTimer.Interval := 1500;
-  FPostActionTimer.OnTimer := @PostActionTimerTick;
-  FPostActionTimer.Enabled := False;
 
   if FTortoiseProc = '' then
     Application.MessageBox(
@@ -162,116 +151,16 @@ begin
       'gitob', MB_ICONWARNING or MB_OK);
 end;
 
-destructor TfrmMain.Destroy;
+procedure TfrmMain.FormDestroy(Sender: TObject);
 var
   State: TRepoState;
 begin
-  if FTimer <> nil then
-    FTimer.Enabled := False;
-  if FPostActionTimer <> nil then
-    FPostActionTimer.Enabled := False;
-  if FTrayIcon <> nil then
-    FTrayIcon.Visible := False;
+  FTimer.Enabled := False;
+  FPostActionTimer.Enabled := False;
+  FTrayIcon.Visible := False;
   FConfig.Free;
   for State := Low(TRepoState) to High(TRepoState) do
     FIcons[State].Free;
-  inherited Destroy;
-end;
-
-procedure TfrmMain.BuildManagerUI;
-begin
-  FImageList := TImageList.Create(Self);
-  FImageList.Width := 16;
-  FImageList.Height := 16;
-  FImageList.AddIcon(FIcons[rsClean]);
-  FImageList.AddIcon(FIcons[rsDirty]);
-  FImageList.AddIcon(FIcons[rsUnpushed]);
-  FImageList.AddIcon(FIcons[rsError]);
-
-  FStatusBar := TStatusBar.Create(Self);
-  FStatusBar.Parent := Self;
-  FStatusBar.Align := alBottom;
-  FStatusBar.SimplePanel := True;
-  FStatusBar.SimpleText := '';
-
-  FTopPanel := TPanel.Create(Self);
-  FTopPanel.Parent := Self;
-  FTopPanel.Align := alTop;
-  FTopPanel.Height := 46;
-  FTopPanel.BevelOuter := bvNone;
-
-  FBtnAdd := CreateButton('Add repository...', 8, 126, @BtnAddClick);
-  FBtnRemove := CreateButton('Remove', 140, 72, @BtnRemoveClick);
-  FBtnRefresh := CreateButton('Refresh now', 218, 92, @BtnRefreshClick);
-  FBtnCommit := CreateButton('Commit...', 322, 82, @BtnCommitClick);
-  FBtnPush := CreateButton('Push...', 410, 70, @BtnPushClick);
-  FBtnOpen := CreateButton('Open folder', 486, 92, @BtnOpenClick);
-  FBtnSettings := CreateButton('Settings...', 584, 82, @BtnSettingsClick);
-
-  FRepoMenu := TPopupMenu.Create(Self);
-  FRepoMenu.OnPopup := @BuildRepoContextMenu;
-
-  FListView := TListView.Create(Self);
-  FListView.Parent := Self;
-  FListView.Align := alClient;
-  FListView.ViewStyle := vsReport;
-  FListView.ReadOnly := True;
-  FListView.RowSelect := True;
-  FListView.HideSelection := False;
-  FListView.MultiSelect := False;
-  FListView.SmallImages := FImageList;
-  FListView.PopupMenu := FRepoMenu;
-  FListView.OnSelectItem := @ListViewSelect;
-  FListView.OnDblClick := @ListViewDblClick;
-  FListView.OnMouseDown := @ListViewMouseDown;
-  with FListView.Columns.Add do
-  begin
-    Caption := 'Repository';
-    Width := 170;
-  end;
-  with FListView.Columns.Add do
-  begin
-    Caption := 'Branch';
-    Width := 130;
-  end;
-  with FListView.Columns.Add do
-  begin
-    Caption := 'Status';
-    Width := 260;
-  end;
-  with FListView.Columns.Add do
-  begin
-    Caption := 'Path';
-    Width := 320;
-  end;
-end;
-
-procedure TfrmMain.BuildTray;
-begin
-  FTrayMenu := TPopupMenu.Create(Self);
-  FTrayMenu.OnPopup := @BuildTrayMenu;
-
-  FTrayIcon := TTrayIcon.Create(Self);
-  FTrayIcon.PopUpMenu := FTrayMenu;
-  FTrayIcon.OnDblClick := @TrayDblClick;
-  FTrayIcon.Icon.Assign(FIcons[rsClean]);
-  FCurrentTrayState := rsClean;
-  FHasTrayState := True;
-  FTrayIcon.Visible := True;
-end;
-
-function TfrmMain.CreateButton(const ACaption: string; ALeft, AWidth: Integer;
-  AOnClick: TNotifyEvent): TButton;
-begin
-  Result := TButton.Create(Self);
-  Result.Parent := FTopPanel;
-  Result.Caption := ACaption;
-  Result.Left := ALeft;
-  Result.Top := 9;
-  Result.Width := AWidth;
-  Result.Height := 28;
-  Result.Anchors := [akTop, akLeft];
-  Result.OnClick := AOnClick;
 end;
 
 function TfrmMain.CreateMenuItem(AParent: TMenuItem; ARootMenu: TMenu;

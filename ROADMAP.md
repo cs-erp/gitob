@@ -18,6 +18,7 @@ user-defined list of local Git repositories and warns when work is left **uncomm
 | TortoiseGit | `TortoiseGitProc.exe` located via registry `HKLM/HKCU\SOFTWARE\TortoiseGit\ProcPath`, default install dirs, then `PATH` |
 | Config | INI file in `%APPDATA%\gitob\gitob.ini` |
 | Icons | Drawn at runtime (no binary assets required): clean / dirty / unpushed / error |
+| Forms | Lazarus design-time forms (`src/uMain.lfm`, `src/uSettings.lfm`); dynamic menus and icons are populated in code |
 | Dependencies | LCL only (no external packages required to build) |
 | Tests | Console test programs + fixture repos under `temp/` (never inside source dirs) |
 
