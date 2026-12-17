@@ -4,11 +4,11 @@ Desktop tray watcher for local Git repositories, built with **Lazarus / Free Pas
 
 Add the local repos you care about and `gitob` sits in the Windows system tray:
 
-- **Green check** — all repos are clean and pushed.
-- **Amber `!`** — a repo has uncommitted changes (staged / unstaged / untracked /
+- **White** — all repos are clean and pushed.
+- **Red** — a repo has uncommitted changes (staged / unstaged / untracked /
   conflicts).
-- **Red `!`** — a repo has unpushed commits (or a committed branch with no upstream).
-- **Gray `?`** — a repo cannot be read (missing path, broken repo, git error).
+- **Green** — a repo has unpushed commits (or a committed branch with no upstream).
+- **Blue** — a repo cannot be read (missing path, broken repo, git error).
 
 Commit, push, pull, log, revert and status dialogs are opened in **TortoiseGit**
 (`TortoiseGitProc.exe`), which must be installed on the system.
@@ -72,12 +72,12 @@ The executable is produced as `gitob.exe` in the project root. Build artifacts
 
 ## Status Legend
 
-| Tray icon | Meaning |
-|---|---|
-| Green check | All repos clean and pushed |
-| Amber `!` | Uncommitted changes only |
-| Red `!` | Unpushed commits (or committed branch without upstream) |
-| Gray `?` | Error reading a repo (missing path / not a repo / git failed) |
+| Tray icon | Meaning                                                       |
+| -----------| ---------------------------------------------------------------|
+| White     | All repos clean and pushed                                    |
+| Red       | Uncommitted changes only                                      |
+| Green     | Unpushed commits (or committed branch without upstream)       |
+| Blue      | Error reading a repo (missing path / not a repo / git failed) |
 
 Per-repo status text examples:
 
