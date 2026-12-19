@@ -9,11 +9,13 @@ uses
   uGitStatus;
 
 function StateImageIndex(AState: TRepoStates): TColor;
-function StateColor2(AState: TRepoState): TColor;
+function StateColors(AState: TRepoState): TColor;
 function StateColor(AState: TRepoStates): TColor;
 function StateName(AState: TRepoStates): string;
 procedure TintWhitePixels(Bmp: TBitmap; AColor: TColor);
-procedure GetIcon(ImageList: TCustomImageList; Index: Integer; aIcon: TIcon; AColor: TColor);
+procedure GetIcon(ImageList: TCustomImageList; Index: Integer; aIcon: TIcon;
+  AColor: TColor; ADot: Boolean = False; ADotColor: TColor = clRed);
+procedure DrawCornerDot(Bmp: TBitmap; AColor: TColor);
 
 implementation
 
@@ -32,7 +34,7 @@ begin
     Result := 0;
 end;
 
-function StateColor2(AState: TRepoState): TColor;
+function StateColors(AState: TRepoState): TColor;
 begin
   if rsDirty = AState then
     Result := RGBToColor(240, 159, 159)
@@ -107,7 +109,49 @@ begin
   end;
 end;
 
-procedure GetIcon(ImageList: TCustomImageList; Index: Integer; aIcon: TIcon; AColor: TColor);
+procedure DrawCornerDot(Bmp: TBitmap; AColor: TColor);
+var
+  IntfImg: TLazIntfImage;
+  X, Y, W, H, D, CX, CY: Integer;
+  C: TFPColor;
+  TargetRGB: TColor;
+  Radius2: Integer;
+begin
+  IntfImg := Bmp.CreateIntfImage;
+  try
+    W := IntfImg.Width;
+    H := IntfImg.Height;
+    if (W < 2) or (H < 2) then
+      Exit;
+
+    D := W div 2;
+    if D < 2 then
+      D := 2;
+
+    TargetRGB := ColorToRGB(AColor);
+    C.red   := Red(TargetRGB) * $101;
+    C.green := Green(TargetRGB) * $101;
+    C.blue  := Blue(TargetRGB) * $101;
+    C.alpha := alphaOpaque;
+
+    // Center of the dot, kept flush with the icon's bottom-right corner.
+    CX := W - 1 - (D div 2);
+    CY := H - 1 - (D div 2);
+    Radius2 := (D * D) div 4;
+
+    for Y := 0 to H - 1 do
+      for X := 0 to W - 1 do
+        if Sqr(X - CX) + Sqr(Y - CY) <= Radius2 then
+          IntfImg.Colors[X, Y] := C;
+
+    Bmp.LoadFromIntfImage(IntfImg);
+  finally
+    IntfImg.Free;
+  end;
+end;
+
+procedure GetIcon(ImageList: TCustomImageList; Index: Integer; aIcon: TIcon;
+  AColor: TColor; ADot: Boolean; ADotColor: TColor);
 var
   i: Integer;
   aResolution: TCustomImageListResolution;
@@ -122,6 +166,8 @@ begin
       aResolution.GetBitmap(Index, TmpBmp);
 
       TintWhitePixels(TmpBmp, AColor);
+      if ADot then
+        DrawCornerDot(TmpBmp, ADotColor);
 
       aIcon.Add(pf32bit, aResolution.Height, aResolution.Width);
       aIcon.Current := i;

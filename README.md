@@ -22,6 +22,9 @@ Commit, push, pull, log, revert and status dialogs are opened in **TortoiseGit**
   repo, missing upstream.
 - Tray icon with multi-line tooltip summary and balloon notification when a repo
   becomes dirty or unpushed (optional).
+- **Push all** in the tray menu pushes every watched repo with the bundled/installed
+  `git.exe` (`git -C <repo> push`), no TortoiseGit dialog, and reports which repos
+  pushed, failed or were skipped.
 - Per-repo tray submenu:
   - **Commit…**, **Push…**, **Pull…**, **Sync…**, **Log…**, **Revert…**, **Repo status…**
     (TortoiseGit)
@@ -67,8 +70,10 @@ The executable is produced as `gitob.exe` in the project root. Build artifacts
 5. Right-click the tray icon and open a repo's submenu, or select a row in the manager
    and click **Commit…** / **Push…** to launch TortoiseGit for that repository.
 6. Use **Settings…** to change polling interval, notifications, autostart or untracked
-   file handling. **Ignore untracked files** is enabled by default; turn it off if you
-   also want untracked files to trigger the amber warning.
+   file handling. Balloon notifications are **off by default**; tick
+   **Do not show balloon notifications…** to keep them off, or clear it to be notified
+   when a repo needs attention. **Ignore untracked files** is enabled by default; turn
+   it off if you also want untracked files to trigger the amber warning.
 
 ## Status Legend
 
@@ -78,6 +83,10 @@ The executable is produced as `gitob.exe` in the project root. Build artifacts
 | Red       | Uncommitted changes only                                      |
 | Green     | Unpushed commits (or committed branch without upstream)       |
 | Blue      | Error reading a repo (missing path / not a repo / git failed) |
+
+When any watched repository has unpushed commits, the tray icon also shows a green
+dot in its bottom-right corner (dirty/error colours keep their own tint, the dot
+marks the unpushed part).
 
 Per-repo status text examples:
 
@@ -94,7 +103,7 @@ Stored in `%APPDATA%\gitob\gitob.ini`:
 ```ini
 [General]
 PollInterval=15
-Notifications=1
+Notifications=0
 AutoStart=0
 IgnoreUntracked=1
 RepoCount=2

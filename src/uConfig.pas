@@ -76,7 +76,7 @@ begin
   else
     FFileName := DefaultConfigFileName;
   PollInterval := DEF_POLL_INTERVAL;
-  Notifications := True;
+  Notifications := False;
   AutoStart := False;
   IgnoreUntracked := True;
   Repos := TStringList.Create;
@@ -97,7 +97,7 @@ var
   P: string;
 begin
   PollInterval := DEF_POLL_INTERVAL;
-  Notifications := True;
+  Notifications := False;
   AutoStart := False;
   IgnoreUntracked := True;
   Repos.Clear;
@@ -113,7 +113,7 @@ begin
     if Interval > MAX_POLL_INTERVAL then
       Interval := MAX_POLL_INTERVAL;
     PollInterval := Interval;
-    Notifications := Ini.ReadBool('General', 'Notifications', True);
+    Notifications := Ini.ReadBool('General', 'Notifications', False);
     AutoStart := Ini.ReadBool('General', 'AutoStart', False);
     IgnoreUntracked := Ini.ReadBool('General', 'IgnoreUntracked', True);
     Count := Ini.ReadInteger('General', 'RepoCount', 0);

@@ -2,11 +2,11 @@ object frmSettings: TfrmSettings
   Left = 0
   Height = 228
   Top = 0
-  Width = 379
+  Width = 431
   BorderStyle = bsDialog
   Caption = 'gitob Settings'
   ClientHeight = 228
-  ClientWidth = 379
+  ClientWidth = 431
   Constraints.MinHeight = 228
   Constraints.MinWidth = 360
   Position = poScreenCenter
@@ -32,8 +32,8 @@ object frmSettings: TfrmSettings
     Left = 16
     Height = 21
     Top = 62
-    Width = 342
-    Caption = 'Show balloon notifications when a repo needs attention'
+    Width = 385
+    Caption = 'Do not show balloon notifications when a repo needs attention'
     Checked = True
     State = cbChecked
     TabOrder = 1
@@ -57,9 +57,9 @@ object frmSettings: TfrmSettings
     TabOrder = 3
   end
   object FBtnOK: TButton
-    Left = 184
+    Left = 246
     Height = 25
-    Top = 180
+    Top = 188
     Width = 80
     Anchors = [akRight, akBottom]
     Caption = 'OK'
@@ -68,9 +68,9 @@ object frmSettings: TfrmSettings
     TabOrder = 4
   end
   object FBtnCancel: TButton
-    Left = 276
+    Left = 338
     Height = 25
-    Top = 180
+    Top = 188
     Width = 80
     Anchors = [akRight, akBottom]
     Cancel = True

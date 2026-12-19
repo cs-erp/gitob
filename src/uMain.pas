@@ -52,6 +52,7 @@ type
     procedure BtnSettingsClick(Sender: TObject);
     procedure MenuAddClick(Sender: TObject);
     procedure MenuRefreshClick(Sender: TObject);
+    procedure MenuPushAllClick(Sender: TObject);
     procedure MenuPauseClick(Sender: TObject);
     procedure MenuSettingsClick(Sender: TObject);
     procedure MenuManagerClick(Sender: TObject);
@@ -97,6 +98,8 @@ type
     procedure UpdateStatusBar;
     procedure ShowBalloon(const ATitle, AHint: string; AFlag: TBalloonFlags);
     procedure LaunchRepoCommand(AIndex: Integer; const ACommand: string);
+    function PushRepo(AIndex: Integer; out AError: string): Boolean;
+    procedure PushAllRepos;
     procedure ApplyConfigChanges;
     procedure ShowManager;
   public
@@ -124,11 +127,11 @@ begin
   try
     GetIcon(ImageList, 0, aIcon, clWhite);
     TrayIcon.Icon.Assign(aIcon);
-    GetIcon(ImageList, 0, aIcon, StateColor2(rsDirty));
+    GetIcon(ImageList, 0, aIcon, StateColors(rsDirty));
     ImageList.AddIcon(aIcon);
-    GetIcon(ImageList, 0, aIcon, StateColor2(rsUnpushed));
+    GetIcon(ImageList, 0, aIcon, StateColors(rsUnpushed));
     ImageList.AddIcon(aIcon);
-    GetIcon(ImageList, 0, aIcon, StateColor2(rsError));
+    GetIcon(ImageList, 0, aIcon, StateColors(rsError));
     ImageList.AddIcon(aIcon);
   finally
     aIcon.Free;
@@ -283,6 +286,8 @@ begin
   NewMenuItem(nil, '-');
   NewMenuItem(nil, 'Add repository...', @MenuAddClick);
   NewMenuItem(nil, 'Refresh now', @MenuRefreshClick);
+  NewMenuItem(nil, 'Push all', @MenuPushAllClick, 0,
+    (FConfig.Repos.Count > 0) and (FGitExe <> ''));
   SubItem := NewMenuItem(nil, 'Pause watching', @MenuPauseClick);
   SubItem.Checked := FPaused;
   NewMenuItem(nil, 'Settings...', @MenuSettingsClick);
@@ -457,7 +462,7 @@ begin
   begin
     aIcon := TIcon.Create;
     try
-      GetIcon(ImageList, 0, aIcon, StateColor(State));
+      GetIcon(ImageList, 0, aIcon, StateColor(State), rsUnpushed in State, clRed);
       TrayIcon.Icon.Assign(aIcon);
     finally
       aIcon.Free;
@@ -590,6 +595,113 @@ begin
   PostActionTimer.Enabled := True;
 end;
 
+{ Runs "git push" synchronously in ARepoPath using the git.exe found at startup. }
+function TfrmMain.PushRepo(AIndex: Integer; out AError: string): Boolean;
+var
+  Params: TStringArray;
+  OutText: string;
+  ExitCode: Integer;
+begin
+  Result := False;
+  AError := '';
+  if (AIndex < 0) or (AIndex >= FConfig.Repos.Count) then
+  begin
+    AError := 'Unknown repository.';
+    Exit;
+  end;
+  if FGitExe = '' then
+  begin
+    AError := 'git.exe was not found.';
+    Exit;
+  end;
+
+  Params := TStringArray.Create('-C', FConfig.Repos[AIndex], 'push');
+  if not RunCapture(FGitExe, Params, 120000, OutText, ExitCode) then
+  begin
+    AError := 'Failed to start git.exe.';
+    Exit;
+  end;
+
+  if ExitCode = 0 then
+    Result := True
+  else
+  begin
+    OutText := Trim(OutText);
+    if OutText = '' then
+      AError := Format('git push failed (exit code %d).', [ExitCode])
+    else
+      AError := Format('git push failed (exit code %d):' + LineEnding + '%s',
+        [ExitCode, OutText]);
+  end;
+end;
+
+procedure TfrmMain.PushAllRepos;
+var
+  I, Pushed, Failed, Skipped: Integer;
+  Err: string;
+  Report: string;
+
+  procedure AddLine(const S: string);
+  begin
+    if Report <> '' then
+      Report := Report + LineEnding;
+    Report := Report + S;
+  end;
+
+begin
+  if FConfig.Repos.Count = 0 then
+    Exit;
+  if FGitExe = '' then
+  begin
+    Application.MessageBox('git.exe was not found on this system.',
+      'gitob', MB_ICONERROR or MB_OK);
+    Exit;
+  end;
+
+  Screen.Cursor := crHourGlass;
+  Pushed := 0;
+  Failed := 0;
+  Skipped := 0;
+  Report := '';
+  try
+    for I := 0 to FConfig.Repos.Count - 1 do
+    begin
+      if not DirectoryExists(FConfig.Repos[I]) then
+      begin
+        Inc(Skipped);
+        AddLine(ExtractFileName(ExcludeTrailingPathDelimiter(FConfig.Repos[I])) +
+          ': skipped (folder not found)');
+        Continue;
+      end;
+      if PushRepo(I, Err) then
+      begin
+        Inc(Pushed);
+        AddLine(ExtractFileName(ExcludeTrailingPathDelimiter(FConfig.Repos[I])) +
+          ': pushed');
+      end
+      else
+      begin
+        Inc(Failed);
+        AddLine(ExtractFileName(ExcludeTrailingPathDelimiter(FConfig.Repos[I])) +
+          ': FAILED' + LineEnding + '  ' + StringReplace(Err, LineEnding,
+          LineEnding + '  ', [rfReplaceAll]));
+      end;
+    end;
+  finally
+    Screen.Cursor := crDefault;
+  end;
+
+  CheckRepos(False);
+
+  Report := Format('%d pushed, %d failed, %d skipped', [Pushed, Failed, Skipped]) +
+    LineEnding + LineEnding + Report;
+  if Failed > 0 then
+    Application.MessageBox(PChar(Report), 'Push all - completed with errors',
+      MB_ICONWARNING or MB_OK)
+  else
+    Application.MessageBox(PChar(Report), 'Push all', MB_ICONINFORMATION or MB_OK);
+end;
+
 { UI event handlers }
 
 procedure TfrmMain.ListViewSelect(Sender: TObject; Item: TListItem; Selected: Boolean);
@@ -677,6 +789,11 @@ begin
   CheckRepos(False);
 end;
 
+procedure TfrmMain.MenuPushAllClick(Sender: TObject);
+begin
+  PushAllRepos;
+end;
+
 procedure TfrmMain.MenuPauseClick(Sender: TObject);
 begin
   FPaused := not FPaused;
@@ -690,13 +807,13 @@ begin
   Dlg := TfrmSettings.Create(Self);
   try
     Dlg.PollInterval := FConfig.PollInterval;
-    Dlg.Notifications := FConfig.Notifications;
+    Dlg.Notifications := not FConfig.Notifications;
     Dlg.AutoStart := FConfig.AutoStart;
     Dlg.IgnoreUntracked := FConfig.IgnoreUntracked;
     if Dlg.ShowModal = mrOk then
     begin
       FConfig.PollInterval := Dlg.PollInterval;
-      FConfig.Notifications := Dlg.Notifications;
+      FConfig.Notifications := not Dlg.Notifications;
       FConfig.AutoStart := Dlg.AutoStart;
       FConfig.IgnoreUntracked := Dlg.IgnoreUntracked;
       FConfig.Save;
