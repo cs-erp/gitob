@@ -8,7 +8,8 @@ uses
   Classes, SysUtils;
 
 type
-  TRepoState = (rsClean, rsDirty, rsUnpushed, rsError);
+  TRepoState = (rsDirty, rsUnpushed, rsError);
+  TRepoStates = set of TRepoState;
 
   TRepoStatus = record
     Path: string;
@@ -25,7 +26,7 @@ type
     Untracked: Integer;
     Conflicted: Integer;
     ErrorMsg: string;
-    State: TRepoState;
+    State: TRepoStates;
     CheckedAt: TDateTime;
   end;
 
@@ -38,7 +39,7 @@ procedure ParsePorcelainV2(const AText: string; var AStatus: TRepoStatus);
 function EvaluateRepo(const AGitExe, ARepoPath: string; AIgnoreUntracked: Boolean; ATimeoutMs: Cardinal = 4000): TRepoStatus;
 function RepoStatusText(const AStatus: TRepoStatus): string;
 function RepoBranchText(const AStatus: TRepoStatus): string;
-function OverallState(const AStatuses: TRepoStatusArray): TRepoState;
+function OverallState(const AStatuses: TRepoStatusArray): TRepoStates;
 function OverallNeedsAttention(const AStatuses: TRepoStatusArray): Integer;
 function RunCapture(const AExe: string; const AParams: TStringArray; ATimeoutMs: Cardinal; out AOutput: string; out AExitCode: Integer): Boolean;
 
@@ -54,7 +55,7 @@ begin
   Result.Name := ExtractFileName(ExcludeTrailingPathDelimiter(APath));
   if Result.Name = '' then
     Result.Name := APath;
-  Result.State := rsClean;
+  Result.State := [];
   Result.CheckedAt := Now;
 end;
 
@@ -207,6 +208,7 @@ begin
   AStatus.Untracked := 0;
   AStatus.Conflicted := 0;
   AStatus.Branch := '';
+  AStatus.State := [];
 
   Lines := TStringList.Create;
   try
@@ -249,11 +251,9 @@ begin
     (not AStatus.HasUpstream);
 
   if (AStatus.Staged + AStatus.Unstaged + AStatus.Untracked + AStatus.Conflicted) > 0 then
-    AStatus.State := rsDirty
+    Include(AStatus.State, rsDirty)
   else if (AStatus.Ahead > 0) or AStatus.NoUpstream then
-    AStatus.State := rsUnpushed
-  else
-    AStatus.State := rsClean;
+    Include(AStatus.State, rsUnpushed)
 end;
 
 function FirstLine(const AText: string): string;
@@ -282,14 +282,14 @@ begin
   if not DirectoryExists(ARepoPath) then
   begin
     Result.ErrorMsg := 'Path not found';
-    Result.State := rsError;
+    Include(Result.State, rsError);
     Exit;
   end;
 
   if (AGitExe = '') or not FileExists(AGitExe) then
   begin
     Result.ErrorMsg := 'git.exe not found';
-    Result.State := rsError;
+    Include(Result.State, rsError);
     Exit;
   end;
 
@@ -313,7 +313,7 @@ begin
     if Msg = '' then
       Msg := 'git failed to run';
     Result.ErrorMsg := Msg;
-    Result.State := rsError;
+    Include(Result.State, rsError);
     Exit;
   end;
 
@@ -325,7 +325,7 @@ begin
     else if Msg = '' then
       Msg := 'git exit code ' + IntToStr(ExitCode);
     Result.ErrorMsg := Msg;
-    Result.State := rsError;
+    Include(Result.State, rsError);
     Exit;
   end;
 
@@ -345,57 +345,59 @@ var
   end;
 
 begin
-  case AStatus.State of
-    rsError:
-      Result := AStatus.ErrorMsg;
-    rsUnpushed:
-      begin
-        if AStatus.NoUpstream then
-          Result := 'No upstream'
-        else
-          Result := Format('%d unpushed', [AStatus.Ahead]);
-        Parts := '';
-        if AStatus.Staged > 0 then
-          AddPart(Format('%d staged', [AStatus.Staged]));
-        if AStatus.Unstaged > 0 then
-          AddPart(Format('%d unstaged', [AStatus.Unstaged]));
-        if AStatus.Untracked > 0 then
-          AddPart(Format('%d untracked', [AStatus.Untracked]));
-        if AStatus.Conflicted > 0 then
-          AddPart(Format('%d conflict', [AStatus.Conflicted]));
-        if Parts <> '' then
-          Result := Result + ' + ' + Parts;
-      end;
-    rsDirty:
-      begin
-        Parts := '';
-        if AStatus.Staged > 0 then
-          AddPart(Format('%d staged', [AStatus.Staged]));
-        if AStatus.Unstaged > 0 then
-          AddPart(Format('%d unstaged', [AStatus.Unstaged]));
-        if AStatus.Untracked > 0 then
-          AddPart(Format('%d untracked', [AStatus.Untracked]));
-        if AStatus.Conflicted > 0 then
-          AddPart(Format('%d conflict', [AStatus.Conflicted]));
-        TotalChanges := AStatus.Staged + AStatus.Unstaged + AStatus.Untracked +
-          AStatus.Conflicted;
-        if TotalChanges = 1 then
-          Result := Format('%d change: %s', [TotalChanges, Parts])
-        else
-          Result := Format('%d changes: %s', [TotalChanges, Parts]);
-      end;
-    rsClean:
-      begin
-        Result := 'Clean';
-        if AStatus.Behind > 0 then
-          Result := Result + Format(' (%d behind)', [AStatus.Behind]);
-      end;
+  if rsError in AStatus.State then
+    exit(AStatus.ErrorMsg);
+
+  if AStatus.State = [] then
+  begin
+    Result := 'Clean';
+    if AStatus.Behind > 0 then
+      Result := Result + Format(' (%d behind)', [AStatus.Behind]);
+    exit;
+  end;
+
+  if rsUnpushed in AStatus.State then
+  begin
+    if AStatus.NoUpstream then
+      Result := 'No upstream'
+    else
+      Result := Format('%d unpushed', [AStatus.Ahead]);
+    Parts := '';
+    if AStatus.Staged > 0 then
+      AddPart(Format('%d staged', [AStatus.Staged]));
+    if AStatus.Unstaged > 0 then
+      AddPart(Format('%d unstaged', [AStatus.Unstaged]));
+    if AStatus.Untracked > 0 then
+      AddPart(Format('%d untracked', [AStatus.Untracked]));
+    if AStatus.Conflicted > 0 then
+      AddPart(Format('%d conflict', [AStatus.Conflicted]));
+    if Parts <> '' then
+      Result := Result + ' + ' + Parts;
+  end;
+
+  if rsDirty in AStatus.State then
+  begin
+    Parts := '';
+    if AStatus.Staged > 0 then
+      AddPart(Format('%d staged', [AStatus.Staged]));
+    if AStatus.Unstaged > 0 then
+      AddPart(Format('%d unstaged', [AStatus.Unstaged]));
+    if AStatus.Untracked > 0 then
+      AddPart(Format('%d untracked', [AStatus.Untracked]));
+    if AStatus.Conflicted > 0 then
+      AddPart(Format('%d conflict', [AStatus.Conflicted]));
+    TotalChanges := AStatus.Staged + AStatus.Unstaged + AStatus.Untracked +
+      AStatus.Conflicted;
+    if TotalChanges = 1 then
+      Result := Format('%d change: %s', [TotalChanges, Parts])
+    else
+      Result := Format('%d changes: %s', [TotalChanges, Parts]);
   end;
 end;
 
 function RepoBranchText(const AStatus: TRepoStatus): string;
 begin
-  if AStatus.State = rsError then
+  if rsError in AStatus.State then
     Result := '-'
   else if AStatus.Detached then
     Result := '(detached)'
@@ -407,32 +409,15 @@ begin
     Result := '-';
 end;
 
-function OverallState(const AStatuses: TRepoStatusArray): TRepoState;
+function OverallState(const AStatuses: TRepoStatusArray): TRepoStates;
 var
   I: Integer;
-  HasUnpushed, HasError: Boolean;
 begin
-  HasUnpushed := False;
-  HasError := False;
+  Result := [];
   for I := 0 to High(AStatuses) do
   begin
-    case AStatuses[I].State of
-      rsDirty:
-        Exit(rsDirty);
-      rsUnpushed:
-        HasUnpushed:= True;
-      rsError:
-        HasError := True;
-      rsClean:
-        ;
-    end;
+    Result := Result + AStatuses[I].State;
   end;
-  if HasUnpushed then
-    Result := rsUnpushed
-  else if HasError then
-    Result := rsError
-  else
-    Result := rsClean;
 end;
 
 function OverallNeedsAttention(const AStatuses: TRepoStatusArray): Integer;
@@ -441,7 +426,7 @@ var
 begin
   Result := 0;
   for I := 0 to High(AStatuses) do
-    if AStatuses[I].State in [rsDirty, rsUnpushed] then
+    if (AStatuses[I].State * [rsDirty, rsUnpushed]) <> [] then
       Inc(Result);
 end;
 

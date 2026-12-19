@@ -68,14 +68,14 @@ type
   private
     FConfig: TAppConfig;
     FStatuses: TRepoStatusArray;
-    FPrevState: array of TRepoState;
+    FPrevState: array of TRepoStates;
     FPrevAttention: array of Boolean;
     FHasChecked: Boolean;
     FTortoiseProc: string;
     FGitExe: string;
     FFullyQuit: Boolean;
     FPaused: Boolean;
-    FCurrentTrayState: TRepoState;
+    FCurrentTrayState: TRepoStates;
     FHasTrayState: Boolean;
     procedure FillRepoMenu(AParent: TMenuItem; ARootMenu: TMenu;
       AIndex: Integer);
@@ -122,18 +122,18 @@ begin
 
   aIcon := TIcon.Create;
   try
-    GetIcon(ImageList, 0, aIcon, StateColor(rsClean));
+    GetIcon(ImageList, 0, aIcon, clWhite);
     TrayIcon.Icon.Assign(aIcon);
-    GetIcon(ImageList, 0, aIcon, StateColor(rsDirty));
+    GetIcon(ImageList, 0, aIcon, StateColor2(rsDirty));
     ImageList.AddIcon(aIcon);
-    GetIcon(ImageList, 0, aIcon, StateColor(rsUnpushed));
+    GetIcon(ImageList, 0, aIcon, StateColor2(rsUnpushed));
     ImageList.AddIcon(aIcon);
-    GetIcon(ImageList, 0, aIcon, StateColor(rsError));
+    GetIcon(ImageList, 0, aIcon, StateColor2(rsError));
     ImageList.AddIcon(aIcon);
   finally
     aIcon.Free;
   end;
-  FCurrentTrayState := rsClean;
+  FCurrentTrayState := [];
   FHasTrayState := True;
   TrayIcon.Visible := True;
 
@@ -212,12 +212,12 @@ begin
   ErrorCount := 0;
   for I := 0 to High(FStatuses) do
   begin
-    case FStatuses[I].State of
-      rsUnpushed: Inc(UnpushedCount);
-      rsDirty: Inc(DirtyCount);
-      rsError: Inc(ErrorCount);
-      rsClean: ;
-    end;
+    if rsUnpushed in FStatuses[I].State then
+      Inc(UnpushedCount);
+    if rsDirty in FStatuses[I].State then
+      Inc(DirtyCount);
+    if rsError in FStatuses[I].State then
+      Inc(ErrorCount);
   end;
   Parts := '';
   if UnpushedCount > 0 then
@@ -239,7 +239,7 @@ begin
   Result := 'gitob - ' + SummaryText;
   for I := 0 to High(FStatuses) do
   begin
-    if FStatuses[I].State in [rsDirty, rsUnpushed, rsError] then
+    if (FStatuses[I].State * [rsDirty, rsUnpushed, rsError]) <> [] then
       Result := Result + #13#10 + FStatuses[I].Name + ': ' +
         RepoStatusText(FStatuses[I]);
   end;
@@ -362,7 +362,7 @@ var
   I, Count: Integer;
   Msg: string;
   Flag: TBalloonFlags;
-  PrevState: TRepoState;
+  PrevState: TRepoStates;
   IsAttention: Boolean;
   WasChecked: Boolean;
 begin
@@ -380,13 +380,13 @@ begin
   begin
     for I := 0 to Count - 1 do
     begin
-      IsAttention := NewStatuses[I].State in [rsDirty, rsUnpushed];
+      IsAttention := (NewStatuses[I].State * [rsDirty, rsUnpushed]) <> [];
       if not IsAttention then
         Continue;
       if I < Length(FPrevState) then
         PrevState := FPrevState[I]
       else
-        PrevState := rsClean;
+        PrevState := [];
       if (I >= Length(FPrevAttention)) or (not FPrevAttention[I]) or
         (PrevState <> NewStatuses[I].State) then
       begin
@@ -394,7 +394,7 @@ begin
           Msg := Msg + #13#10;
         Msg := Msg + NewStatuses[I].Name + ': ' +
           RepoStatusText(NewStatuses[I]);
-        if NewStatuses[I].State = rsUnpushed then
+        if rsUnpushed in NewStatuses[I].State then
           Flag := bfError;
       end;
     end;
@@ -405,7 +405,7 @@ begin
   for I := 0 to Count - 1 do
   begin
     FPrevState[I] := NewStatuses[I].State;
-    FPrevAttention[I] := NewStatuses[I].State in [rsDirty, rsUnpushed];
+    FPrevAttention[I] := ([rsDirty, rsUnpushed] * NewStatuses[I].State) <> [];
   end;
 
   FStatuses := NewStatuses;
@@ -437,7 +437,7 @@ begin
       Item.SubItems.Add(RepoBranchText(FStatuses[I]));
       Item.SubItems.Add(RepoStatusText(FStatuses[I]));
       Item.SubItems.Add(FStatuses[I].Path);
-      ImgIndex := Ord(FStatuses[I].State);
+      ImgIndex := StateImageIndex(FStatuses[I].State);
       Item.ImageIndex := ImgIndex;
     end;
   finally
@@ -449,7 +449,7 @@ end;
 
 procedure TfrmMain.UpdateTray;
 var
-  State: TRepoState;
+  State: TRepoStates;
   aIcon: TIcon;
 begin
   State := OverallState(FStatuses);
